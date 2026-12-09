@@ -5,13 +5,11 @@
 
 A Python API to control the [Canon Ivy 2 mini photo printer](https://www.usa.canon.com/shop/p/ivy-2-mini-photo-printer).
 
-Note: So far, this has only been tested on a Raspberry PI 3b+.  The underlying PyBluez library should be cross-compatible but the pairing process will likely vary from platform to platform.
-
 ### Installation steps (Raspberry PI)
 
 1. Install deb packages
 ```
-sudo apt install bluetooth bluez libbluetooth-dev
+sudo apt install bluetooth bluez
 ```
 
 2. Install pip packages (you may need to create a [virtual environment](https://docs.python.org/3/library/venv.html) first)
@@ -19,12 +17,7 @@ sudo apt install bluetooth bluez libbluetooth-dev
 pip install -r requirements.txt
 ```
 
-3. Install BlueZ directly from the source ([see this comment](https://github.com/pybluez/pybluez/issues/431#issuecomment-1107884273))
-```
-pip install git+https://github.com/pybluez/pybluez.git#egg=pybluez
-```
-
-4. Disable legacy pairing
+3. Disable legacy pairing
 
 This will need to be done each time the computer reboots.  Otherwise you may get an "Invalid exchange" error when trying to connect with the printer.
 
@@ -32,7 +25,7 @@ This will need to be done each time the computer reboots.  Otherwise you may get
 sudo hciconfig 0 sspmode 0
 ```
 
-5. Pair with the printer
+4. Pair with the printer
 
 This only needs to be done the first time.  
 
@@ -62,6 +55,24 @@ Once you've located the printer, take note of the mac address and attempt to pai
 You can now disable scanning and exit the BlueZ CLI:
 - `scan off`
 - `exit`
+
+### Installation steps (Windows)
+
+1. Install pip packages (you may need to create a [virtual environment](https://docs.python.org/3/library/venv.html) first)
+```
+pip install -r requirements.txt
+```
+
+2. Pair with the printer
+
+Turn on the printer, then add it from the Windows Bluetooth settings.
+
+3. Find the mac address
+
+Run this in PowerShell.  The mac address is the 12 characters after `DEV_`; add a colon between each pair when using it (e.g. `04:7F:0E:B7:46:0B`).
+```
+Get-PnpDevice -Class Bluetooth -FriendlyName "*Mini Printer*" | Select-Object FriendlyName, InstanceId
+```
 
 ### Usage
 

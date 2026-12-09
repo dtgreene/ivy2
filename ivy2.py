@@ -172,7 +172,7 @@ class Ivy2Printer:
             try:
                 # attempt to read the client thread's inbound queue
                 response = parse_incoming_message(
-                    self.client.inbound_q.get(False, 0.1)
+                    self.client.inbound_q.get(True, 0.1)
                 )
 
                 logger.debug(

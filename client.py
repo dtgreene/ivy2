@@ -1,5 +1,5 @@
-import bluetooth
 import queue
+import socket
 import threading
 import time
 
@@ -26,7 +26,11 @@ class ClientThread(threading.Thread):
 
     def connect(self, mac, port):
         # create socket and connect
-        sock = bluetooth.BluetoothSocket(bluetooth.RFCOMM)
+        sock = socket.socket(
+            socket.AF_BLUETOOTH,
+            socket.SOCK_STREAM,
+            socket.BTPROTO_RFCOMM
+        )
         try:
             sock.connect((mac, port))
         except BaseException:
@@ -50,7 +54,7 @@ class ClientThread(threading.Thread):
                     break
 
                 self.__process_messages()
-        except bluetooth.btcommon.BluetoothError as error:
+        except OSError as error:
             logger.error("Connection lost: {}", error)
         finally:
             # however the loop ended, the client is no longer usable
@@ -69,7 +73,7 @@ class ClientThread(threading.Thread):
             # get the next out queue item
             message = self.outbound_q.get(True, 0.1)
 
-            self.sock.send(message)
+            self.sock.sendall(message)
             self.keep_alive()
 
             time.sleep(0.02)
@@ -81,9 +85,15 @@ class ClientThread(threading.Thread):
 
         # receive incoming messages
         try:
-            self.inbound_q.put(self.sock.recv(self.receive_size))
-        except bluetooth.btcommon.BluetoothError:
-            pass
+            data = self.sock.recv(self.receive_size)
+        except BlockingIOError:
+            return
+
+        # an empty result means the other side closed the connection
+        if not data:
+            raise ConnectionError("The printer closed the connection")
+
+        self.inbound_q.put(data)
 
     def disconnect(self, timeout=None):
         # unset the alive event so run() will not continue; run() closes the socket
