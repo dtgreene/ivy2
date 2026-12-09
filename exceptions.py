@@ -1,26 +1,42 @@
-class ClientUnavailableError(BaseException):
+class ClientUnavailableError(Exception):
     pass
 
 
-class ReceiveTimeoutError(BaseException):
+class ReceiveTimeoutError(Exception):
     pass
 
 
-class AckError(BaseException):
+class AckError(Exception):
     pass
 
 
-class LowBatteryError(BaseException):
+class LowBatteryError(Exception):
     pass
 
 
-class CoverOpenError(BaseException):
+class CoverOpenError(Exception):
     pass
 
 
-class NoPaperError(BaseException):
+class NoPaperError(Exception):
     pass
 
 
-class WrongSmartSheetError(BaseException):
+class WrongSmartSheetError(Exception):
     pass
+
+
+class PrinterBusyError(Exception):
+    pass
+
+
+class PaperJamError(Exception):
+    pass
+
+
+class PrintTimeoutError(Exception):
+    pass
+
+
+class PrinterError(Exception):
+    """An error reported by the printer that has no dedicated exception."""
