@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ivy2"
+version = "0.1.0"
+description = "A Python API to control the Canon Ivy 2 mini photo printer"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = [
+    "loguru>=0.6",
+    "Pillow>=10.3",
+]
+
+[tool.setuptools]
+packages = ["ivy2"]

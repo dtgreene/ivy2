@@ -12,9 +12,9 @@ A Python API to control the [Canon Ivy 2 mini photo printer](https://www.usa.can
 sudo apt install bluetooth bluez
 ```
 
-2. Install pip packages (you may need to create a [virtual environment](https://docs.python.org/3/library/venv.html) first)
+2. Install the package (you may need to create a [virtual environment](https://docs.python.org/3/library/venv.html) first)
 ```
-pip install -r requirements.txt
+pip install -e .
 ```
 
 3. Disable legacy pairing
@@ -58,9 +58,9 @@ You can now disable scanning and exit the BlueZ CLI:
 
 ### Installation steps (Windows)
 
-1. Install pip packages (you may need to create a [virtual environment](https://docs.python.org/3/library/venv.html) first)
+1. Install the package (you may need to create a [virtual environment](https://docs.python.org/3/library/venv.html) first)
 ```
-pip install -r requirements.txt
+pip install -e .
 ```
 
 2. Pair with the printer
@@ -76,4 +76,7 @@ Get-PnpDevice -Class Bluetooth -FriendlyName "*Mini Printer*" | Select-Object Fr
 
 ### Usage
 
-See [example.py](example.py) for basic usage.
+See [print_image.py](examples/print_image.py) for basic usage.  Set `PRINTER_MAC` to your printer's mac address, then run:
+```
+python examples/print_image.py
+```

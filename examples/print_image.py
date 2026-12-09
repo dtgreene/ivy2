@@ -1,7 +1,9 @@
-from ivy2 import Ivy2Printer
-import image
+from pathlib import Path
+
+from ivy2 import Ivy2Printer, image
 
 PRINTER_MAC = "XX:XX:XX:XX:XX:XX"
+TEST_IMAGE = Path(__file__).parent.parent / "assets" / "test_image.jpg"
 
 
 def print_shrek():
@@ -9,7 +11,7 @@ def print_shrek():
     printer.connect(PRINTER_MAC)
 
     try:
-        printer.print("./assets/test_image.jpg")
+        printer.print(str(TEST_IMAGE))
     finally:
         printer.disconnect()
 

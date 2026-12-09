@@ -2,7 +2,7 @@ import time
 import queue
 from loguru import logger
 
-from task import (
+from .task import (
     StartSessionTask,
     GetStatusTask,
     GetPrintStatusTask,
@@ -16,9 +16,9 @@ from task import (
     QUEUE_STATUS_PRINTING,
     QUEUE_STATUS_PAPER_JAM
 )
-import image
+from . import image
 
-from exceptions import (
+from .exceptions import (
     ClientUnavailableError,
     ReceiveTimeoutError,
     AckError,
@@ -31,8 +31,8 @@ from exceptions import (
     PrintTimeoutError,
     PrinterError
 )
-from client import ClientThread
-from utils import parse_incoming_message
+from .client import ClientThread
+from .utils import parse_incoming_message
 
 PRINT_BATTERY_MIN = 30
 PRINT_DATA_CHUNK = 990

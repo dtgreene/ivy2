@@ -1,5 +1,7 @@
 output/
 __pycache__/
+*.egg-info/
+build/
 venv/
 .venv/
 preview_image.jpeg
