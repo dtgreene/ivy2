@@ -64,15 +64,16 @@ class GetSettingTask(BaseTask):
 class SetSettingTask(BaseTask):
     ack = ACK_SETTING_ACCESSORY
 
-    def __init__(self, auto_power_off):
+    def __init__(self, auto_power_off, color_id):
         super().__init__()
 
         self.auto_power_off = auto_power_off
+        self.color_id = color_id
 
     def get_message(self):
         base_message = get_base_message(COMMAND_SETTING_ACCESSORY, False, True)
 
-        struct.pack_into('>B', base_message, 8, self.auto_power_off)
+        struct.pack_into('>BB', base_message, 8, self.auto_power_off, self.color_id)
 
         return bytes(base_message)
 

@@ -150,7 +150,10 @@ class Ivy2Printer:
         auto_power_off: Time in minutes before the printer turns off without any
         activity. Supported values are 3, 5, and 10.
         """
-        return self.__perform_task(SetSettingTask(auto_power_off))
+        # both settings are always written, so send the current color back unchanged
+        color_id = self.get_setting()[4]
+
+        return self.__perform_task(SetSettingTask(auto_power_off, color_id))
 
     def get_print_ready(self, length):
         return self.__perform_task(GetPrintReadyTask(length))
