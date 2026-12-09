@@ -5,10 +5,16 @@ from loguru import logger
 from task import (
     StartSessionTask,
     GetStatusTask,
+    GetPrintStatusTask,
     GetSettingTask,
     SetSettingTask,
     GetPrintReadyTask,
-    RebootTask
+    RebootTask,
+    ACK_PRINT_DATA_RECEIVED,
+    QUEUE_STATUS_READY,
+    QUEUE_STATUS_PREPARING,
+    QUEUE_STATUS_PRINTING,
+    QUEUE_STATUS_PAPER_JAM
 )
 import image
 
@@ -19,13 +25,37 @@ from exceptions import (
     LowBatteryError,
     CoverOpenError,
     NoPaperError,
-    WrongSmartSheetError
+    WrongSmartSheetError,
+    PrinterBusyError,
+    PaperJamError,
+    PrintTimeoutError,
+    PrinterError
 )
 from client import ClientThread
 from utils import parse_incoming_message
 
 PRINT_BATTERY_MIN = 30
 PRINT_DATA_CHUNK = 990
+
+# the time between status checks while waiting for a print (in seconds)
+PRINT_POLL_FIRST = 1
+PRINT_POLL_INTERVAL = 5
+
+# error codes reported by the printer
+PRINTER_ERRORS = {
+    17: (PrinterBusyError, "The printer is busy"),
+    18: (PrinterError, "The printer is too hot"),
+    19: (PrinterError, "The printer is too cold"),
+    20: (LowBatteryError, "The battery is too low"),
+    21: (CoverOpenError, "The cover is open"),
+    22: (NoPaperError, "There is no paper"),
+    23: (WrongSmartSheetError, "Wrong smart sheet"),
+    33: (PrinterError, "Print data error"),
+    34: (CoverOpenError, "The cover is open"),
+    35: (NoPaperError, "There is no paper"),
+    36: (WrongSmartSheetError, "Wrong smart sheet"),
+    37: (PrinterError, "Camera write error"),
+}
 
 
 class Ivy2Printer:
@@ -53,7 +83,7 @@ class Ivy2Printer:
     def is_connected(self):
         return self.client.alive.is_set()
 
-    def print(self, target, auto_crop=True, transfer_timeout=60):
+    def print(self, target, auto_crop=True, transfer_timeout=60, wait=False, print_timeout=120):
         image_data = bytes()
 
         if type(target) is str:
@@ -73,7 +103,12 @@ class Ivy2Printer:
         self.get_setting()
 
         # setup the printer to receive the image data
-        self.get_print_ready(image_length)
+        queue_status, error_code = self.get_print_ready(image_length)
+
+        if queue_status in (QUEUE_STATUS_PREPARING, QUEUE_STATUS_PRINTING):
+            raise PrinterBusyError("The printer is already printing")
+
+        self.__check_print_errors(queue_status, error_code)
 
         # split up the image and add to the client queue
         start_index = 0
@@ -91,9 +126,14 @@ class Ivy2Printer:
         logger.debug("Beginning data transfer...")
 
         # wait longer than usual since the transfer takes some time
-        self.__receive_message(transfer_timeout)
+        response = self.__receive_message(transfer_timeout)
+        self.__check_ack(response, ACK_PRINT_DATA_RECEIVED)
+        self.__check_error_code(response[3])
 
         logger.debug("Data transfer complete! Printing should begin in a moment")
+
+        if wait:
+            self.__wait_for_print(print_timeout)
 
     def reboot(self):
         return self.__perform_task(RebootTask())
@@ -137,6 +177,50 @@ class Ivy2Printer:
         if is_wrong_smart_sheet:
             raise WrongSmartSheetError()
 
+    def __wait_for_print(self, timeout):
+        deadline = time.monotonic() + timeout
+        delay = PRINT_POLL_FIRST
+
+        while time.monotonic() + delay < deadline:
+            time.sleep(delay)
+            delay = PRINT_POLL_INTERVAL
+
+            queue_status, error_code, progress = self.__perform_task(GetPrintStatusTask())
+
+            if queue_status == QUEUE_STATUS_READY:
+                logger.debug("Printing complete!")
+                return
+
+            if queue_status not in (QUEUE_STATUS_PREPARING, QUEUE_STATUS_PRINTING):
+                self.__check_print_errors(queue_status, error_code)
+
+            logger.debug("Printing; progress: {}", progress)
+
+        raise PrintTimeoutError("The print did not finish within {} seconds".format(timeout))
+
+    def __check_print_errors(self, queue_status, error_code):
+        # a paper jam is only reported by the queue status
+        if queue_status == QUEUE_STATUS_PAPER_JAM:
+            raise PaperJamError("There is a paper jam")
+
+        self.__check_error_code(error_code)
+
+        if queue_status != QUEUE_STATUS_READY:
+            raise PrinterError("Unexpected queue status: {}".format(queue_status))
+
+    def __check_error_code(self, error_code):
+        if error_code == 0:
+            return
+
+        error, message = PRINTER_ERRORS.get(error_code, (PrinterError, "Unknown error"))
+        raise error("{} (error code {})".format(message, error_code))
+
+    def __check_ack(self, response, ack):
+        if response[2] != ack:
+            raise AckError("Got invalid ack; expected {} but got {}".format(
+                ack, response[2]
+            ))
+
     def __start_session(self):
         return self.__perform_task(StartSessionTask())
 
@@ -145,10 +229,7 @@ class Ivy2Printer:
         self.__send_message(task.get_message())
         response = self.__receive_message()
 
-        if response[2] != task.ack:
-            raise AckError("Got invalid ack; expected {} but got {}".format(
-                task.ack, response[3]
-            ))
+        self.__check_ack(response, task.ack)
 
         # process and return the response
         return task.process_response(response)

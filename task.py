@@ -14,7 +14,13 @@ ACK_START_SESSION = 0
 ACK_GET_STATUS = 257
 ACK_SETTING_ACCESSORY = 259
 ACK_PRINT_READY = 769
+ACK_PRINT_DATA_RECEIVED = 770
 ACK_REBOOT = 65535
+
+QUEUE_STATUS_READY = 0
+QUEUE_STATUS_PREPARING = 1
+QUEUE_STATUS_PRINTING = 4
+QUEUE_STATUS_PAPER_JAM = 16
 
 
 class BaseTask:
@@ -106,6 +112,19 @@ class GetStatusTask(BaseTask):
         return error_code, battery_level, usb_status, is_cover_open, is_no_paper, is_wrong_smart_sheet
 
 
+class GetPrintStatusTask(GetStatusTask):
+    """Same request as GetStatusTask but reads the progress of the current print."""
+
+    def process_response(self, response):
+        payload = response[1]
+
+        error_code = payload[2]
+        queue_status = payload[3]
+        progress = payload[6]
+
+        return queue_status, error_code, progress
+
+
 class GetPrintReadyTask(BaseTask):
     ack = ACK_PRINT_READY
 
@@ -132,10 +151,10 @@ class GetPrintReadyTask(BaseTask):
     def process_response(self, response):
         payload = response[1]
 
-        unknown = payload[2] & 255
+        queue_status = payload[2] & 255
         error_code = payload[3] & 255
 
-        return unknown, error_code
+        return queue_status, error_code
 
 
 def get_base_message(command, flag_1=False, flag_2=False):
