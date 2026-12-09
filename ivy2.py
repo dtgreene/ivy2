@@ -29,11 +29,21 @@ PRINT_DATA_CHUNK = 990
 
 
 class Ivy2Printer:
-    client = ClientThread()
+    def __init__(self):
+        self.client = ClientThread()
 
     def connect(self, mac_address, port=1):
+        # close any existing connection; threads can only be started once so
+        # each connection needs a new client
+        self.disconnect()
+        self.client = ClientThread()
         self.client.connect(mac_address, port)
-        battery_level, mtu = self.__start_session()
+
+        try:
+            battery_level, mtu = self.__start_session()
+        except BaseException:
+            self.disconnect()
+            raise
 
         logger.debug("Connected; Battery level: {}; MTU: {}".format(battery_level, mtu))
 
@@ -155,6 +165,9 @@ class Ivy2Printer:
         while int(time.time()) < (start + timeout):
             if not self.client.alive.is_set():
                 raise ClientUnavailableError("")
+
+            # waiting on the printer counts as activity
+            self.client.keep_alive()
 
             try:
                 # attempt to read the client thread's inbound queue

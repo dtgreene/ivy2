@@ -8,9 +8,10 @@ def print_shrek():
     printer = Ivy2Printer()
     printer.connect(PRINTER_MAC)
 
-    printer.print("./assets/test_image.jpg")
-
-    printer.disconnect()
+    try:
+        printer.print("./assets/test_image.jpg")
+    finally:
+        printer.disconnect()
 
 
 def preview_image(image_path, output_path="preview_image.jpeg"):

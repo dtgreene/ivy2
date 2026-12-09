@@ -3,13 +3,16 @@ import queue
 import threading
 import time
 
-# the amount of time without sending any messages before disconnecting (in seconds)
+from loguru import logger
+
+# the amount of time without any activity before disconnecting (in seconds)
 AUTO_DISCONNECT_TIMEOUT = 30
 
 
 class ClientThread(threading.Thread):
     def __init__(self, receive_size=4096):
-        super().__init__()
+        # daemon so a forgotten disconnect() can't keep the process running
+        super().__init__(daemon=True)
 
         self.receive_size = receive_size
 
@@ -19,69 +22,73 @@ class ClientThread(threading.Thread):
         self.outbound_q = queue.Queue()
         self.inbound_q = queue.Queue()
 
-        self.disconnect_timer = threading.Timer(
-            AUTO_DISCONNECT_TIMEOUT,
-            self.disconnect
-        )
+        self.last_activity = time.monotonic()
 
     def connect(self, mac, port):
         # create socket and connect
         sock = bluetooth.BluetoothSocket(bluetooth.RFCOMM)
-        sock.connect((mac, port))
+        try:
+            sock.connect((mac, port))
+        except BaseException:
+            sock.close()
+            raise
 
         self.sock = sock
+        self.keep_alive()
         self.alive.set()
         self.start()
 
+    def keep_alive(self):
+        """Reset the auto disconnect countdown."""
+        self.last_activity = time.monotonic()
+
     def run(self):
-        while self.alive.is_set():
-            # check that the socket is still active
-            try:
-                self.sock.getpeername()
-            except bluetooth.btcommon.BluetoothError:
-                self.disconnect()
+        try:
+            while self.alive.is_set():
+                if time.monotonic() - self.last_activity > AUTO_DISCONNECT_TIMEOUT:
+                    logger.debug("Disconnecting due to inactivity")
+                    break
 
-            # block for sending messages
-            self.sock.setblocking(True)
-
-            # send any out bound messages
-            try:
-                # get the next out queue item
-                message = self.outbound_q.get(True, 0.1)
-
-                self.sock.send(message)
-
-                time.sleep(0.02)
-
-                # reset the timer
-                self.disconnect_timer.cancel()
-                self.disconnect_timer = threading.Timer(
-                    AUTO_DISCONNECT_TIMEOUT,
-                    self.disconnect
-                )
-            except queue.Empty:
-                pass
-
-            # skip blocking for receiving messages, an exception will be raised if there's no data
-            self.sock.setblocking(False)
-
-            # receive incoming messages
-            try:
-                self.inbound_q.put(self.sock.recv(self.receive_size))
-            except bluetooth.btcommon.BluetoothError:
-                pass
-
-    def disconnect(self, timeout=None):
-        if self.sock:
+                self.__process_messages()
+        except bluetooth.btcommon.BluetoothError as error:
+            logger.error("Connection lost: {}", error)
+        finally:
+            # however the loop ended, the client is no longer usable
+            self.alive.clear()
             self.sock.close()
 
-        self.disconnect_timer.cancel()
+    def __process_messages(self):
+        # check that the socket is still active, an exception will be raised if it's not
+        self.sock.getpeername()
 
-        # unset the alive event so run() will not continue
+        # block for sending messages
+        self.sock.setblocking(True)
+
+        # send any out bound messages
+        try:
+            # get the next out queue item
+            message = self.outbound_q.get(True, 0.1)
+
+            self.sock.send(message)
+            self.keep_alive()
+
+            time.sleep(0.02)
+        except queue.Empty:
+            pass
+
+        # skip blocking for receiving messages, an exception will be raised if there's no data
+        self.sock.setblocking(False)
+
+        # receive incoming messages
+        try:
+            self.inbound_q.put(self.sock.recv(self.receive_size))
+        except bluetooth.btcommon.BluetoothError:
+            pass
+
+    def disconnect(self, timeout=None):
+        # unset the alive event so run() will not continue; run() closes the socket
         self.alive.clear()
 
-        try:
-            # block the calling thread until this thread completes
-            threading.Thread.join(self, timeout)
-        except RuntimeError:
-            pass
+        # block the calling thread until this thread completes
+        if self.is_alive():
+            self.join(timeout)
