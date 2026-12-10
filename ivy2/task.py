@@ -104,13 +104,26 @@ class GetStatusTask(BaseTask):
         battery_level = parse_bit_range(i, 7)
         usb_status = (i >> 7) & 1
 
+        queue_status = payload[3]
         queue_flags = ((payload[4] & 255) << 8) | (payload[5] & 255)
 
         is_cover_open = queue_flags & 1 == 1
         is_no_paper = queue_flags & 2 == 2
+        is_wrong_paper = queue_flags & 4 == 4
+        is_scanning_smart_sheet = queue_flags & 8 == 8
         is_wrong_smart_sheet = queue_flags & 16 == 16
 
-        return error_code, battery_level, usb_status, is_cover_open, is_no_paper, is_wrong_smart_sheet
+        return (
+            error_code,
+            battery_level,
+            usb_status,
+            is_cover_open,
+            is_no_paper,
+            is_wrong_smart_sheet,
+            queue_status,
+            is_wrong_paper,
+            is_scanning_smart_sheet
+        )
 
 
 class GetPrintStatusTask(GetStatusTask):

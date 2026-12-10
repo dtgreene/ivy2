@@ -159,8 +159,17 @@ class Ivy2Printer:
         return self.__perform_task(GetPrintReadyTask(length))
 
     def check_print_worthiness(self):
-        status = self.get_status()
-        error_code, battery_level, _, is_cover_open, is_no_paper, is_wrong_smart_sheet = status
+        (
+            error_code,
+            battery_level,
+            _,
+            is_cover_open,
+            is_no_paper,
+            is_wrong_smart_sheet,
+            _,
+            is_wrong_paper,
+            _
+        ) = self.get_status()
 
         if error_code != 0:
             logger.error(
@@ -179,6 +188,10 @@ class Ivy2Printer:
 
         if is_wrong_smart_sheet:
             raise WrongSmartSheetError()
+
+        # the official app only warns about this and prints anyway
+        if is_wrong_paper:
+            logger.warning("The printer reports the wrong type of paper")
 
     def __wait_for_print(self, timeout):
         deadline = time.monotonic() + timeout
