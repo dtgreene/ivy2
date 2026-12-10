@@ -83,11 +83,11 @@ class Ivy2Printer:
     def is_connected(self):
         return self.client.alive.is_set()
 
-    def print(self, target, auto_crop=True, transfer_timeout=60, wait=False, print_timeout=120):
+    def print(self, target, auto_crop=True, transfer_timeout=60, wait=False, print_timeout=120, process=None):
         image_data = bytes()
 
         if type(target) is str:
-            image_data = image.prepare_image(target, auto_crop)
+            image_data = image.prepare_image(target, auto_crop, process=process)
         elif type(target) is bytes:
             image_data = target
         else:

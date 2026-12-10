@@ -80,3 +80,16 @@ See [print_image.py](examples/print_image.py) for basic usage.  Set `PRINTER_MAC
 ```
 python examples/print_image.py
 ```
+
+Images are only cropped, resized and converted to the JPEG format the printer expects.  To process the image as well, pass a function that takes and returns a Pillow image.  [effects.py](ivy2/effects.py) has tone adjustment, sharpening and dithering similar to the official app:
+```python
+from ivy2 import effects
+
+# all of them, in the same order as the official app
+printer.print("photo.jpg", process=effects.canon_mini)
+
+# or a single effect: tone, sharpen or dither
+printer.print("photo.jpg", process=effects.sharpen)
+```
+
+If you pass `bytes` instead of a path, they are sent to the printer as they are and `process` is not used.

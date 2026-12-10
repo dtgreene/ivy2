@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from ivy2 import Ivy2Printer, image
+from ivy2 import Ivy2Printer, effects, image
 
 PRINTER_MAC = "XX:XX:XX:XX:XX:XX"
 TEST_IMAGE = Path(__file__).parent.parent / "assets" / "test_image.jpg"
@@ -11,7 +11,8 @@ def print_shrek():
     printer.connect(PRINTER_MAC)
 
     try:
-        printer.print(str(TEST_IMAGE))
+        # process is optional, leave it out to print the image as it is
+        printer.print(str(TEST_IMAGE), process=effects.canon_mini)
     finally:
         printer.disconnect()
 
